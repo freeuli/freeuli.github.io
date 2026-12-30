@@ -14,7 +14,7 @@ const TAGN = { coperto: 'Al coperto', aperto: "All'aperto", gratis: 'Gratis', ac
 const MONTI = ['Tarvisio', 'Sauris', 'Sappada', 'Tolmezzo', 'Venzone', 'Gemona del Friuli', 'Erto e Casso', 'Forni di Sopra', 'Sutrio', 'Barcis', 'Frisanco', 'Chiusaforte'];
 const CAPI = ['Udine', 'Cividale del Friuli', 'San Daniele del Friuli', 'Gemona del Friuli', 'Palmanova', 'Aquileia', 'Grado', 'Lignano Sabbiadoro', 'Trieste', 'Monfalcone', 'Gorizia', 'Pordenone', 'Sacile', 'Maniago', 'Codroipo', 'Spilimbergo', 'Tolmezzo', 'Forni di Sopra', 'Tarvisio', 'Sappada'];
 
-let COM = [], C = {}, LUO = [], TRA = [], EVE = [], MET = null, FIU = [], GIRI = [], FOTO = { f: {}, l: {}, c: {} }, EVAGG = '2026-12-27';
+let COM = [], C = {}, LUO = [], TRA = [], EVE = [], MET = null, FIU = [], GIRI = [], FOTO = { f: {}, l: {}, c: {} }, EVAGG = '2026-12-30';
 const ST = { pref: new Set(), visti: new Set(), voti: {}, media: {}, seme: 1, cat: new Set(['evento', 'natura', 'curiosita', 'storia', 'bambini', 'sentiero']), tag: new Set(), km: 150, sel: 'Cividale del Friuli', tab: 'evento', chip: '', eq: 'oggi', ek: '', piano: null };
 const mem = { get(k, d) { try { return JSON.parse(localStorage.getItem('freeuli-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('freeuli-' + k, JSON.stringify(v)); } catch { /* memoria non disponibile */ } } };
 const Q = Object.assign({ g: 0, da: 'Udine', chi: 'bambini', t: 'mezza', att: 'sorpresa' }, mem.get('q', {}), { g: 0 });
@@ -574,6 +574,7 @@ async function avvia() {
   $('giri-oggi').innerHTML = ['bambini', 'frasche-colli', 'borghi'].map((i) => GIRI.find((g) => g.id === i)).filter(Boolean).map(rigaGiro).join('');
   scelte(); const sc = $('q-att').querySelector('[aria-pressed=true]'); $('q-att').scrollLeft = Math.max(0, sc.offsetLeft - $('q-att').offsetLeft - 60);
   mostraOggi(); creaMappa(); vai(); collega();
+  f('agg').then((x) => { EVAGG = x.eventi; rifai(); }).catch(() => { /* resta la data nel codice */ });
   f('foto').then((x) => { FOTO = x; if (document.body.dataset.v === 'itinerario') mostraPiano(); else if (document.body.dataset.v === 'giro') mostraGiro(); }).catch(() => { /* senza foto resta tutto il resto */ });
   matchMedia('(prefers-color-scheme:dark)').addEventListener('change', colora);
   new MutationObserver(colora).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
