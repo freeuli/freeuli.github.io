@@ -149,19 +149,58 @@ const perche = (x) => {
   return x.w ? 'Lì ' + cielo(x.w) + ', ' + x.w.M + '°' : '';
 };
 function voce(i, ex = '', segno) { return `<button class="voce" data-apri="${esc(i.id)}">${segno ? `<span class="tess" style="${tinte(i.k)}">${glifo(i)}</span>` : tess(i.c, i.k)}<span class="tx"><b>${esc(i.t)}</b><small>${esc(i.c)}${i.a || i.km || i.m ? ', ' + esc(sotto(i)) : ''}</small>${ex ? `<em>${esc(ex)}</em>` : ''}</span></button>`; }
-function grande(x) { const i = x.i; return `<button class="prima" data-apri="${esc(i.id)}" style="${tinte(i.k)}">${sag(i.c, 'currentColor')}<small>${esc(i.c)}, ${x.m} min in auto</small><b>${esc(i.t)}</b><em>${esc([i.a || i.km ? sotto(i) : '', perche(x)].filter(Boolean).join('. '))}</em></button>`; }
+const misura = (t) => { const m = Math.max(...t.split(' ').map((x) => x.length)), n = t.length; return Math.min(n < 15 ? 80 : n < 24 ? 66 : n < 34 ? 52 : n < 48 ? 42 : 34, 690 / Math.max(m, 8)); };
+const notte = () => document.body.dataset.cielo === 'notte';
+// Un manifesto per idea: nome, dove, perché oggi
+function carta(x) {
+  const i = x.i, p = PAL[tipo(i)], n = notte(), tempo = x.w ? ({ neve: 'neve', pioggia: 'pioggia', temporali: 'pioggia' })[cielo(x.w)] || '' : '';
+  return `<article class="manifesto${n ? ' notte' : ''}" style="background:${n ? `color-mix(in srgb,${p[1]} 84%,#7f9be0)` : p[0]};color:${n ? p[5] : p[1]}"><div class="tx"><h1 style="font-size:min(${misura(i.t)}px,10.4dvh)">${esc(i.t)}</h1><p>${esc(i.c)}, ${x.m} min in auto</p><p class="pe">${esc([i.a || i.km ? sotto(i) : '', perche(x)].filter(Boolean).join('. '))}</p></div>${scena(tipo(i), 'sc', tempo)}<span class="timbro" style="left:22px;transform:rotate(-10deg)">Salvata</span><span class="timbro" style="right:22px;transform:rotate(10deg)">Passo</span></article>`;
+}
 const TRAM = [16.7, 17.5, 18.2, 19.9, 20.6, 21, 20.9, 20.1, 19.1, 18.2, 16.6, 16.4];
 function mostraCielo(w) {
   const d = new Date(), o = d.getHours() + d.getMinutes() / 60, t = w ? cielo(w) : '';
   document.body.dataset.cielo = Q.g == 0 && (o > TRAM[d.getMonth()] || o < 6.5) ? 'notte' : t === 'neve' ? 'neve' : t === 'pioggia' || t === 'temporali' ? 'pioggia' : 'giorno';
 }
+// Il mazzo: prima le tre idee scelte, poi tutte le altre in ordine di punteggio, senza due disegni uguali di fila
+function mescola() {
+  const primi = idee(3), g = giorno(), base = C[Q.da].p, max = ST.oltre ? 130 : LIM[Q.t], via = new Set(primi.map((x) => x.i.id));
+  const R = tutti().map((i) => valuta(i, base, max, g, Q.att)).filter((x) => x && !via.has(x.i.id)).sort((a, b) => b.v - a.v).slice(0, 80), out = [...primi];
+  while (R.length) { const u = out.length ? tipo(out.at(-1).i) : '', k = R.slice(0, 12).findIndex((x) => tipo(x.i) !== u); out.push(R.splice(k < 0 ? 0 : k, 1)[0]); }
+  return out;
+}
 function mostraOggi() {
-  const L = idee(3); ST.idee = L;
-  $('tre').textContent = (L.length === 3 ? 'Tre idee' : L.length === 1 ? 'Un\'idea' : 'Idee') + ' per ' + nomeG(Q.g);
-  $('altre').hidden = !L.length;
-  $('idee').innerHTML = L.length ? (ST.oltre ? '<p class="muto">Vicino non c\'è nulla di adatto: queste sono più lontane.</p>' : '') + grande(L[0]) + (L.length > 1 ? `<div class="elenco">${L.slice(1).map((x) => voce(x.i, 'Circa ' + x.m + ' min in auto. ' + perche(x))).join('')}</div>` : '') : `<p class="muto">Non trovo nulla di adatto per ${ATT[Q.att][0].toLowerCase()} con queste scelte. Prova con più tempo, un altro giorno o Sorprendimi.</p>`;
-  const w = wx(C[Q.da].z, giorno());
-  $('meteo').textContent = w ? w.M + '°, ' + cielo(w) : ''; mostraCielo(w);
+  const w = wx(C[Q.da].z, giorno()); $('meteo').textContent = w ? w.M + '°, ' + cielo(w) : ''; mostraCielo(w);
+  ST.mazzo = mescola(); ST.n = 0;
+  $('riass').textContent = nomeG(Q.g)[0].toUpperCase() + nomeG(Q.g).slice(1) + ', da ' + Q.da;
+  $('quante').textContent = ST.mazzo.length ? 'Mostra le idee' : 'Nessuna idea con queste scelte';
+  if (ST.oltre) avviso('Vicino non c\'è nulla di adatto: queste sono più lontane');
+  mostraCarta();
+}
+function mostraCarta() {
+  const L = ST.mazzo, x = L[ST.n]; ST.idee = L.slice(ST.n, ST.n + 3); $('v-oggi').classList.toggle('vuoto', !x);
+  if (!x) { $('idee').innerHTML = `<article class="manifesto" style="background:${PAL.borgo[0]};color:${PAL.borgo[1]}"><div class="tx"><h1 style="font-size:52px">Nessuna idea qui vicino</h1><p>Per ${esc(ATT[Q.att][0].toLowerCase())} con queste scelte non trovo nulla. Prova con più tempo, un altro giorno o Sorprendimi.</p></div>${scena('borgo')}</article>`; tinta(); return; }
+  $('idee').innerHTML = (L[ST.n + 1] ? carta(L[ST.n + 1]) : '') + carta(x);
+  const s = ST.pref.has(x.i.id); $('cuore').setAttribute('aria-pressed', s); $('cuore').setAttribute('aria-label', (s ? 'Togli dai salvati: ' : 'Salva: ') + x.i.t);
+  trascina($('idee').lastElementChild); tinta();
+}
+// I colori della pagina seguono il manifesto
+function tinta(x = ST.mazzo?.[ST.n]) {
+  const b = document.body.style, p = PAL[x ? tipo(x.i) : 'borgo'];
+  if (document.body.dataset.v === 'oggi') { b.setProperty('--sky', p[0]); b.setProperty('--inkc', p[1]); } else { b.removeProperty('--sky'); b.removeProperty('--inkc'); }
+}
+function passa(dx) {
+  const c = $('idee').lastElementChild, x = ST.mazzo?.[ST.n]; if (!x || c.dataset.via) return; c.dataset.via = 1;
+  if (dx > 0 && !ST.pref.has(x.i.id)) { ST.pref.add(x.i.id); salva('p', x.i.id, true); avviso('Salvato nel passaporto'); }
+  c.style.transition = 'transform .32s cubic-bezier(.4,0,.7,1)'; c.style.transform = `translateX(${dx > 0 ? 130 : -130}%) rotate(${dx > 0 ? 16 : -16}deg)`;
+  const pr = ST.mazzo[ST.n + 1]; if (pr) tinta(pr);
+  setTimeout(() => { if (pr) { ST.n++; mostraCarta(); } else { ST.seme++; mostraOggi(); } ST.piano = null; disegna(); }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 300);
+}
+function trascina(c) {
+  let x0 = null, y0 = 0, dx = 0; const [si, no] = c.querySelectorAll('.timbro');
+  c.onpointerdown = (e) => { if (e.button) return; x0 = e.clientX; y0 = e.clientY; dx = 0; c.style.transition = 'none'; };
+  c.onpointermove = (e) => { if (x0 === null) return; dx = e.clientX - x0; if (Math.abs(dx) > 6) c.setPointerCapture(e.pointerId); c.style.transform = `translateX(${dx}px) rotate(${dx / 22}deg)`; si.style.opacity = Math.max(0, Math.min(1, dx / 90)); no.style.opacity = Math.max(0, Math.min(1, -dx / 90)); };
+  const fine = (e) => { if (x0 === null) return; const fermo = Math.abs(dx) < 6 && Math.abs(e.clientY - y0) < 6; x0 = null; if (Math.abs(dx) > 90 && e.type === 'pointerup') return passa(dx); c.style.transition = 'transform .25s'; c.style.transform = ''; si.style.opacity = no.style.opacity = 0; if (fermo && e.type === 'pointerup') apri(ST.mazzo[ST.n].i.id); };
+  c.onpointerup = fine; c.onpointercancel = fine;
 }
 
 // ---------- Itinerario ----------
@@ -296,7 +335,7 @@ function corpo(i) {
   const G = (i.g || []).filter((g) => TAGN[g] && !['piedi', 'bici'].includes(g)).map((g) => TAGN[g]).join(', ');
   const R = [i.a ? ['Quando', esc(quando(i))] : i.m ? ['Quando', esc(ripete(i))] : 0, i.km ? ['Percorso', esc(sotto(i))] : 0, i.km && (i.da || i.a_) ? ['Tratta', esc([i.da, i.a_].filter(Boolean).join(' → '))] : 0, i.via ? ['Indirizzo', esc(i.via)] : 0, i.ap ? ['Oggi', esc(statoF(i, iso(piu(0))).replace(/ (oggi|domani|dom|lun|mar|mer|gio|ven|sab).*$/, ''))] : 0, i.ore ? ['Orari indicati', orari(i.ore)] : 0, i.tel ? ['Telefono', esc(i.tel)] : 0, G ? ['Caratteristiche', esc(G)] : 0,
     mangia ? ['Il tuo voto', stelle(i) + `<span class="muto">${me ? 'Media ' + me.m.toFixed(1).replace('.', ',') + ', ' + me.n + (me.n === 1 ? ' voto' : ' voti') : 'Ancora nessun voto'}</span>`] : 0].filter(Boolean);
-  return `${galleria((FOTO.l[i.id] || []).filter((k) => FOTO.f[k]).slice(0, 4))}${i.x ? `<p>${esc(i.x)}</p>` : ''}
+  return `${galleria((FOTO.l[i.id] || []).filter((k) => FOTO.f[k]).slice(0, 4)) || `<div class="quadro" style="background:${PAL[tipo(i)][0]}">${scena(tipo(i))}</div>`}${i.x ? `<p>${esc(i.x)}</p>` : ''}
   <div class="azioni">${az(i.km ? andare(i) : maps(i), 'mappa', mangia ? 'Recensioni su Maps' : i.km ? 'Vai alla partenza' : 'Apri in Maps')}${i.tel ? `<a href="tel:${esc(i.tel.replace(/[^+\d]/g, ''))}">${ico(AZ.tel)}Chiama</a>` : ''}${web ? az(web, 'sito', 'Sito') : ''}${f ? az(f, 'fonte', i.u ? 'Programma' : 'Fonte') : ''}${cuore(i)}</div>
   ${i.km ? '<div class="nota">Prima di partire controlla meteo, neve e percorribilità del sentiero.</div>' : ''}
   ${R.length ? `<dl>${R.map((r) => `<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join('')}</dl>` : ''}`;
@@ -391,11 +430,11 @@ function clicC(n) {
 }
 const buio = () => getComputedStyle(document.documentElement).colorScheme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme:dark)').matches);
 function colora() {
-  if (!M) return; const b = buio(), v = document.body.dataset.v; mare.setStyle({ fillColor: b ? '#12304d' : '#b5dcf6' }); riv.forEach((r) => r.setStyle({ color: b ? '#2f6ea6' : '#8cc8f2' }));
+  if (!M) return; const b = buio(), v = document.body.dataset.v; mare.setStyle({ fillColor: b ? '#0b2f3a' : '#6cc0bd' }); riv.forEach((r) => r.setStyle({ color: b ? '#2e8793' : '#5fb9bd' }));
   for (const c of COM) {
     const s = c.n === ST.sel && (v === 'mappa' || v === 'comune');
-    const f = v === 'passaporto' ? (ST.visti.has(c.n) ? '#3ea2f8' : b ? '#2f3134' : '#fff') : s ? (b ? '#2b6cb3' : '#b9dcff') : c.ok ? (b ? '#2c4434' : '#d9ecd0') : b ? '#2f3134' : '#fbfaf6';
-    polig[c.n].setStyle({ fillColor: f, color: s ? '#0071ec' : b ? '#18191b' : '#d8d6cd', weight: s ? 2.5 : 1 }); if (s) polig[c.n].bringToFront();
+    const f = v === 'passaporto' ? (ST.visti.has(c.n) ? '#e8552d' : b ? '#2c5a62' : '#fff3cf') : s ? '#f0533a' : c.ok ? (b ? '#2c6a6c' : '#fff1d2') : b ? '#1d4c55' : '#d5efe4';
+    polig[c.n].setStyle({ fillColor: f, color: s ? (b ? '#fff' : '#0f4650') : b ? '#0f3b44' : '#8fd0c4', weight: s ? 2.5 : 1 }); if (s) polig[c.n].bringToFront();
   }
 }
 function filtrati() {
@@ -413,13 +452,13 @@ function disegna() {
   const linea = (t, w = 4) => { t.seg.forEach((s) => L.polyline(s, { color: t.g.includes('bici') ? '#0071e3' : '#248a3d', weight: w, dashArray: t.g.includes('bici') ? null : '2 7' }).addTo(gr).bindTooltip(esc(t.t)).on('click', () => apri(t.id))); };
   if (v === 'itinerario' && ST.piano) {
     const p = ST.piano, pts = [p.base, ...p.P.map((x) => x.i.p)];
-    L.polyline(pts, { color: '#0071e3', weight: 4, dashArray: '1 9', lineCap: 'round' }).addTo(gr);
+    L.polyline(pts, { color: '#e8552d', weight: 5, dashArray: '1 10', lineCap: 'round' }).addTo(gr);
     L.circleMarker(p.base, { radius: 7, color: '#fff', weight: 2, fillColor: '#1d1d1f', fillOpacity: 1 }).addTo(gr);
     const visti = {}; p.P.forEach((x, k) => { const q = x.i.p, key = q.map((n) => n.toFixed(3)).join(); visti[key] = (visti[key] || 0) + 1; L.marker(q, { icon: L.divIcon({ className: 'tappa', html: String(k + 1), iconAnchor: [15 - (visti[key] - 1) * 22, 15] }), title: x.i.t }).addTo(gr).on('click', () => apri(x.i.id)); });
     M.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [60, 60], paddingBottomRight: [44, innerWidth < 900 ? 64 : 44], maxZoom: 13 });
   } else if (v === 'giro' && GIRI.some((x) => x.id === ST.giro)) {
     const T = tappeG(GIRI.find((x) => x.id === ST.giro)); let n = 0;
-    T.forEach((P) => { L.polyline(P.map((i) => i.p), { color: '#0071e3', weight: 4, dashArray: '1 9', lineCap: 'round' }).addTo(gr); P.forEach((i) => { L.marker(i.p, { icon: L.divIcon({ className: 'tappa', html: String(++n), iconAnchor: [15, 15] }), title: i.t }).addTo(gr).on('click', () => apri(i.id)); }); });
+    T.forEach((P) => { L.polyline(P.map((i) => i.p), { color: '#e8552d', weight: 5, dashArray: '1 10', lineCap: 'round' }).addTo(gr); P.forEach((i) => { L.marker(i.p, { icon: L.divIcon({ className: 'tappa', html: String(++n), iconAnchor: [15, 15] }), title: i.t }).addTo(gr).on('click', () => apri(i.id)); }); });
     M.fitBounds(L.latLngBounds(T.flat().map((i) => i.p)), { paddingTopLeft: [60, 60], paddingBottomRight: [44, innerWidth < 900 ? 64 : 44], maxZoom: 13 });
   } else if (v === 'comune') {
     const T = tutti().filter((i) => (i.k === ST.tab || !C[ST.sel].ok) && !i.m && (i.c === ST.sel || i.anche?.includes(ST.sel)) && (!ST.chip || (i.g || []).includes(ST.chip)));
@@ -488,7 +527,7 @@ async function collega() {
 function evento(e) { return e && e.t && e.a && C[e.c] ? { ...e, id: String(e.id), k: 'evento', cat: e.k === 'evento' ? e.cat : e.k, g: Array.isArray(e.g) ? e.g : [], p: C[e.c].p } : null; }
 function rifai() {
   const v = document.body.dataset.v;
-  if (v === 'mappa') { contaFiltri(); mostraScelto(); } else if (v === 'comune') mostraComune(); else if (v === 'eventi') mostraEventi(); else if (v === 'passaporto') mostraPass(); else if (v === 'itinerario') mostraPiano(); else if (v === 'giri') mostraGiri(); else if (v === 'giro') mostraGiro();
+  if (v === 'mappa') { contaFiltri(); mostraScelto(); } else if (v === 'comune') mostraComune(); else if (v === 'eventi') mostraEventi(); else if (v === 'passaporto') mostraPass(); else if (v === 'itinerario') mostraPiano(); else if (v === 'giri') mostraGiri(); else if (v === 'giro') mostraGiro(); else if (v === 'oggi' && ST.mazzo) { const x = ST.mazzo[ST.n]; if (x) $('cuore').setAttribute('aria-pressed', ST.pref.has(x.i.id)); }
   colora();
 }
 function vai() {
@@ -497,9 +536,10 @@ function vai() {
   if (h.startsWith('giro-')) { ST.giro = h.slice(5); v = 'giro'; }
   if (!$('v-' + v)) v = 'oggi';
   const cambia = document.body.dataset.v !== v || v === 'comune' || v === 'giro'; document.body.dataset.v = v;
-  document.querySelectorAll('nav a').forEach((a) => { const on = a.hash === '#' + ({ comune: 'mappa', itinerario: 'oggi', giri: 'oggi', giro: 'oggi' }[v] || v); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  document.querySelectorAll('nav a').forEach((a) => { const on = a.hash === '#' + ({ comune: 'mappa', itinerario: 'oggi', giro: 'giri' }[v] || v); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   $('indietro').href = v === 'giro' ? '#giri' : '#oggi';
   if (cambia) $('vista').scrollTop = 0;
+  tinta();
   rifai();
   if (M) { M.invalidateSize(); if (['mappa', 'oggi', 'eventi', 'passaporto', 'giri'].includes(v)) M.fitBounds([[45.58, 12.32], [46.65, 13.92]], v === 'mappa' && innerWidth < 900 ? { paddingTopLeft: [0, 80], paddingBottomRight: [0, 170] } : {}); disegna(); }
 }
@@ -535,11 +575,11 @@ document.addEventListener('click', (e) => {
   else if (d.segnala) { if ($('scheda').open) { $('s-form').hidden = false; $('s-msg').focus(); } else { apri(d.segnala); $('s-form').hidden = false; } }
 });
 const aggiornaPremuti = (b) => b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
-for (const f of [$('scheda'), $('filtri')]) {
+for (const f of [$('scheda'), $('filtri'), $('scelte')]) {
   f.addEventListener('click', (e) => { if (e.target !== f) return; const r = f.getBoundingClientRect(); if (e.clientY < r.top || e.clientX < r.left || e.clientX > r.right || e.clientY > r.bottom) f.close(); });
   // Trascina in basso per chiudere, come nei fogli di iOS
   let y0 = null, dy = 0;
-  f.addEventListener('touchstart', (e) => { y0 = f.scrollTop <= 0 && !e.target.closest('input,textarea,.scorri') ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  f.addEventListener('touchstart', (e) => { y0 = f.scrollTop <= 0 && !e.target.closest('input,textarea,select,.scorri') ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
   f.addEventListener('touchmove', (e) => { if (y0 === null) return; dy = Math.max(0, e.touches[0].clientY - y0); if (f.scrollTop > 0) dy = 0; f.style.transform = dy ? `translateY(${dy}px)` : ''; }, { passive: true });
   const fine = () => { if (y0 === null) return; f.style.transform = ''; if (dy > 110) f.close(); y0 = null; };
   f.addEventListener('touchend', fine); f.addEventListener('touchcancel', () => { dy = 0; fine(); });
@@ -552,10 +592,18 @@ $('s-form').addEventListener('submit', async (e) => {
   const p = trova(ST.ap), u = 'https://github.com/freeuli/freeuli.github.io/issues/new?title=' + encodeURIComponent('Errore: ' + (p ? p.t + ', ' + p.c : ST.ap)) + '&body=' + encodeURIComponent(t + '\n\nScheda: ' + ST.ap);
   window.open(u, '_blank', 'noopener'); $('s-msg').value = ''; $('s-form').hidden = true;
 });
-$('vai').onclick = () => { ST.piano = costruisci(); location.hash = 'itinerario'; };
-$('altre').onclick = () => { ST.seme++; ST.piano = null; mostraOggi(); disegna(); };
+$('vai').onclick = () => { ST.piano = costruisci(); $('scelte').close(); location.hash = 'itinerario'; };
+$('altre').onclick = () => passa(-1);
+$('scopri').onclick = () => { const x = ST.mazzo?.[ST.n]; if (x) apri(x.i.id); };
+$('cuore').onclick = () => { const x = ST.mazzo?.[ST.n]; if (!x) return; const id = x.i.id, on = !ST.pref.has(id); on ? ST.pref.add(id) : ST.pref.delete(id); salva('p', id, on); avviso(on ? 'Salvato nel passaporto' : 'Tolto dai preferiti'); $('cuore').setAttribute('aria-pressed', on); };
+$('apri-scelte').onclick = () => $('scelte').showModal();
+document.addEventListener('keydown', (e) => { if (document.body.dataset.v !== 'oggi' || document.querySelector('dialog[open]') || e.target.closest('input,select,textarea')) return; if (e.key === 'ArrowLeft') passa(-1); if (e.key === 'ArrowRight') passa(1); });
 $('f-km').oninput = (e) => { ST.km = Number(e.target.value); contaFiltri(); disegna(); };
-$('cerca').oninput = (e) => { const t = e.target.value.trim().toLowerCase(), c = t.length > 1 && (COM.find((x) => x.n.toLowerCase() === t) || COM.find((x) => x.n.toLowerCase().startsWith(t))); if (c) { ST.sel = c.n; mostraScelto(); colora(); M?.panTo(c.p); } };
+const posti = () => [...LUO, ...TRA], etichetta = (i) => i.t + ', ' + i.c;
+const trovaPosto = (t, largo) => posti().find((i) => etichetta(i).toLowerCase() === t) || (largo && t.length > 2 ? posti().find((i) => i.t.toLowerCase().startsWith(t)) || posti().find((i) => i.t.toLowerCase().includes(t)) : null);
+const vaiPosto = (i) => { ST.sel = i.c; mostraScelto(); colora(); M?.setView(i.p, 13); $('cerca').blur(); apri(i.id); };
+$('cerca').onkeydown = (e) => { if (e.key !== 'Enter') return; const t = e.target.value.trim().toLowerCase(); if (!t || COM.some((x) => x.n.toLowerCase().startsWith(t))) return; const i = trovaPosto(t, true); i ? vaiPosto(i) : avviso('Non trovo “' + e.target.value.trim() + '”'); };
+$('cerca').oninput = (e) => { const esatto = trovaPosto(e.target.value.trim().toLowerCase()); if (esatto) return vaiPosto(esatto); const t = e.target.value.trim().toLowerCase(), c = t.length > 1 && (COM.find((x) => x.n.toLowerCase() === t) || COM.find((x) => x.n.toLowerCase().startsWith(t))); if (c) { ST.sel = c.n; mostraScelto(); colora(); M?.panTo(c.p); } };
 window.addEventListener('hashchange', vai);
 
 async function avvia() {
@@ -567,11 +615,10 @@ async function avvia() {
     LUO = [...luo.filter((i) => i.k !== 'evento'), ...loc.map((l) => ({ g: [], ...l }))];
     TRA = tra.map((t) => ({ id: t.id, t: t.t, km: t.km, up: t.up, diff: t.diff, da: t.da, a_: t.a, w: t.w, p: t.p, seg: t.g, k: 'natura', c: t.c[0], anche: t.c, g: [t.bici ? 'bici' : 'piedi', 'aperto', 'gratis', ...(t.est ? ['estate'] : [])] }));
     EVE = [...eve.map(evento).filter(Boolean), ...annui];
-  } catch { $('idee').innerHTML = '<p>Non riesco a caricare i dati. Ricarica la pagina.</p>'; return; }
+  } catch { $('idee').innerHTML = '<article class="manifesto"><div class="tx"><h1 style="font-size:48px">Non riesco a caricare i dati</h1><p>Ricarica la pagina.</p></div></article>'; return; }
   if (!C[Q.da]) Q.da = 'Udine';
   ST.pref = new Set(mem.get('pref', [])); ST.visti = new Set(mem.get('visti', [])); ST.voti = mem.get('voti', {}); medie();
-  $('lista-comuni').innerHTML = COM.map((c) => `<option value="${esc(c.n)}">`).join('');
-  $('giri-oggi').innerHTML = ['bambini', 'frasche-colli', 'borghi'].map((i) => GIRI.find((g) => g.id === i)).filter(Boolean).map(rigaGiro).join('');
+  $('lista-comuni').innerHTML = COM.map((c) => `<option value="${esc(c.n)}">`).join('') + [...new Set(posti().map(etichetta))].map((t) => `<option value="${esc(t)}">`).join('');
   scelte(); const sc = $('q-att').querySelector('[aria-pressed=true]'); $('q-att').scrollLeft = Math.max(0, sc.offsetLeft - $('q-att').offsetLeft - 60);
   mostraOggi(); creaMappa(); vai(); collega();
   f('agg').then((x) => { EVAGG = x.eventi; rifai(); }).catch(() => { /* resta la data nel codice */ });
